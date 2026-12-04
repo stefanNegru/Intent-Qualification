@@ -10,7 +10,6 @@ from src.data.cleaner import clean_companies
 from src.intent.parser import parse_intent
 
 from src.search.structured_filter import (
-    company_matches_filters,
     apply_structured_filters
 )
 
@@ -33,28 +32,24 @@ from src.ranking.relevance_filter import (
 
 
 DATASET_PATH = Path(__file__).parent / "data" / "companies.jsonl"
-EMBEDDINGS_PATH = Path(__file__).parent / "data" / "company_embeddings.npy"
-FIELD_EMBEDDINGS_PATH = (
-    Path(__file__).parent / "data" / "company_field_embeddings.npz"
-)
-OUTPUT_PATH = Path(__file__).parent / "output" / "results.json"
-FIELD_OUTPUT_PATH = (Path(__file__).parent / "output" / "field_semantic_results.json")
-RELEVANT_FIELD_OUTPUT_PATH = (Path(__file__).parent / "output" / "relevant_field_semantic_results.json")
+# EMBEDDINGS_PATH = Path(__file__).parent / "data" / "company_embeddings.npy"
+EMBEDDINGS_PATH = Path(__file__).parent / "data" / "company_embeddings.npz"
+
+# OUTPUT_PATH = Path(__file__).parent / "output" / "results.json"
+OUTPUT_PATH = (Path(__file__).parent / "output" / "results.json")
+RELEVANT_OUTPUT_PATH = (Path(__file__).parent / "output" / "relevant_results.json")
 
 def generate_embeddings(companies: list[dict]) -> None:
     """Generates embeddings for a list of companies."""
 
-    company_embeddings = generate_company_embeddings(companies)
     field_embeddings = generate_company_field_embeddings(companies)
 
-    np.save(EMBEDDINGS_PATH, company_embeddings)
     save_company_field_embeddings(
         field_embeddings,
-        FIELD_EMBEDDINGS_PATH,
+        EMBEDDINGS_PATH,
     )
 
-    print(f"Saved embeddings to {EMBEDDINGS_PATH}")
-    print(f"Saved field embeddings to {FIELD_EMBEDDINGS_PATH}")
+    print(f"Saved field embeddings to {EMBEDDINGS_PATH}")
 
 
 def main():
@@ -78,24 +73,6 @@ def main():
         generate_embeddings(companies)
         return
 
-    # Load existing company embeddings
-    if not EMBEDDINGS_PATH.exists():
-        raise FileNotFoundError(
-            "Company embeddings not found. "
-            "Run: python solution.py --build-embeddings"
-        )
-
-    company_embeddings = np.load(EMBEDDINGS_PATH)
-
-    if len(companies) != len(company_embeddings):
-        raise ValueError(
-            "The number of companies does not match "
-            "the number of stored embeddings. "
-            "Regenerate embeddings using --build-embeddings."
-        )
-
-    print("Loaded existing company embeddings.")
-
     # Parse user query
     user_query = (
         # "Find petroleum refining and fuel distribution companies in Romania."
@@ -112,7 +89,9 @@ def main():
         #"Companies supplying packaging for cosmetics brands"
     )
 
-    intent = parse_intent(user_query)
+    query = input("Enter your query: ")
+
+    intent = parse_intent(query)
     print("\nParsed Query Intent:")
     print(intent.model_dump_json(indent=4))
 
@@ -126,50 +105,17 @@ def main():
 
     print(f"Companies after structured filtering: {len(filtered_companies)}")
 
-    # #############################################################################
-    #                               semantic search
-    # #############################################################################
-    filtered_embeddings = company_embeddings[filtered_indices]
-
-    results = semantic_search(
-        intent.semantic_query,
-        filtered_companies,
-        filtered_embeddings,
-    )
-
-    # Prepare output
-    output = {
-        "query": user_query,
-        "total_results": len(results),
-        "companies": [
-            {
-                **company,
-                "similarity_score": score,
-            }
-            for company, score in results
-        ],
-    }
-
-    # Save results to JSON
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as file:
-        json.dump(output, file, indent=4, ensure_ascii=False)
-
-    print(f"Results saved to {OUTPUT_PATH}")
-    print(f"Total results: {len(results)}")
-
 
     # #############################################################################
     #                           Field-level semantic search
     # #############################################################################
-    if not FIELD_EMBEDDINGS_PATH.exists():
+    if not EMBEDDINGS_PATH.exists():
         raise FileNotFoundError(
             "Field embeddings not found. "
             "Run: python solution.py --build-embeddings"
         )
 
-    field_embeddings = load_company_field_embeddings(FIELD_EMBEDDINGS_PATH)
+    field_embeddings = load_company_field_embeddings(EMBEDDINGS_PATH)
 
     print("Loaded existing field-level embeddings.")
 
@@ -186,40 +132,8 @@ def main():
         filtered_field_embeddings,
     )
 
-    # ranked_companies = [
-    #     company
-    #     for company, score, field_scores in results
-    # ]
-
-    # search_result = find_relevance_boundary(
-    #     query=user_query,
-    #     ranked_companies=ranked_companies,
-    # )
-
-    # boundary = search_result["boundary_index"]
-
-    # relevant_companies = ranked_companies[:boundary + 1]
-
-    search_result = find_relevance_boundary(
-        query=user_query,
-        ranked_companies=[company for company, score, field_scores in results],
-    )
-
-    boundary = search_result["boundary_index"]
-
-    relevant_results = results[:boundary + 1]
-
-
-
-
-
-    print(f"Estimated relevance boundary: {boundary}")
-    print(f"Relevant companies: {len(relevant_results)}")
-    print(f"Binary search iterations: {search_result['iterations']}")
-
-    # Prepare field-level output
     field_output = {
-        "query": user_query,
+        "query": query,
         "total_results": len(results),
         "companies": [
             {
@@ -233,12 +147,28 @@ def main():
 
 
     # Save field-level results to JSON
-    with open(FIELD_OUTPUT_PATH, "w", encoding="utf-8") as file:
+    with open(OUTPUT_PATH, "w", encoding="utf-8") as file:
         json.dump(field_output, file, indent=4, ensure_ascii=False)
 
+    print(f"Field-level results saved to {RELEVANT_OUTPUT_PATH}")
+    print(f"Total field-level results: {len(results)}")
+
+
+    search_result = find_relevance_boundary(
+        query=query,
+        ranked_companies=[company for company, score, field_scores in results],
+    )
+
+    boundary = search_result["boundary_index"]
+
+    relevant_results = results[:boundary + 1]
+
+    print(f"Estimated relevance boundary: {boundary}")
+    print(f"Relevant companies: {len(relevant_results)}")
+    print(f"Binary search iterations: {search_result['iterations']}")
 
     relevant_field_output = {
-        "query": user_query,
+        "query": query,
         "total_results": len(relevant_results),
         "boundary_index": boundary,
         "iterations": search_result["iterations"],
@@ -254,11 +184,10 @@ def main():
     }
 
     # Save field-level results to JSON
-    with open(RELEVANT_FIELD_OUTPUT_PATH, "w", encoding="utf-8") as file:
+    with open(RELEVANT_OUTPUT_PATH, "w", encoding="utf-8") as file:
         json.dump(relevant_field_output, file, indent=4, ensure_ascii=False)
 
-    print(f"Field-level results saved to {RELEVANT_FIELD_OUTPUT_PATH}")
-    print(f"Total field-level results: {len(results)}")
+
 
 
 

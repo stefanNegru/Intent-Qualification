@@ -1,0 +1,57 @@
+{
+    "query": "git add .",
+    "total_results": 0,
+    "boundary_index": -1,
+    "iterations": 8,
+    "history": [
+        {
+            "midpoint": 238,
+            "batch_start": 233,
+            "batch_end": 243,
+            "relevant_count": 0
+        },
+        {
+            "midpoint": 118,
+            "batch_start": 113,
+            "batch_end": 123,
+            "relevant_count": 0
+        },
+        {
+            "midpoint": 58,
+            "batch_start": 53,
+            "batch_end": 63,
+            "relevant_count": 0
+        },
+        {
+            "midpoint": 28,
+            "batch_start": 23,
+            "batch_end": 33,
+            "relevant_count": 0
+        },
+        {
+            "midpoint": 13,
+            "batch_start": 8,
+            "batch_end": 18,
+            "relevant_count": 0
+        },
+        {
+            "midpoint": 6,
+            "batch_start": 1,
+            "batch_end": 11,
+            "relevant_count": 0
+        },
+        {
+            "midpoint": 2,
+            "batch_start": 0,
+            "batch_end": 10,
+            "relevant_count": 1
+        },
+        {
+            "midpoint": 0,
+            "batch_start": 0,
+            "batch_end": 10,
+            "relevant_count": 1
+        }
+    ],
+    "companies": []
+}
